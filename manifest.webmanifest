@@ -1,0 +1,22 @@
+{
+ "name": "Chấm trắc nghiệm Tiếng Anh cô Mai",
+ "short_name": "TN Anh cô Mai",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "lang": "vi",
+ "background_color": "#f1f4f8",
+ "theme_color": "#0f766e",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
