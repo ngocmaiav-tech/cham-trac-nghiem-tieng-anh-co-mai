@@ -2,6 +2,10 @@
 
 Chấm bài trắc nghiệm bằng ảnh chụp phiếu trả lời ba phần (nhiều lựa chọn, đúng sai, trả lời ngắn), chạy ngay trong trình duyệt của điện thoại.
 
+**Chấm tự do** (mặc định): nạp đáp án, chụp phiếu là có điểm. App chỉ cần mã đề, không cần sổ điểm, số báo danh hay họ tên; kết quả xuất ra Excel theo thứ tự chụp.
+
+**Theo sổ điểm:**
+
 1. Nạp file sổ điểm chi tiết (.xls) của lớp tải từ vnEdu.
 2. Chọn cột điểm cần chấm.
 3. Nạp file đáp án Excel BTPRO.

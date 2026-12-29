@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta name="ctn-ver" content="v_002">
+<meta name="ctn-ver" content="v_004">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chấm trắc nghiệm Tiếng Anh cô Mai</title>
@@ -88,9 +88,21 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .alert.bad{background:var(--bad-bg);color:var(--bad)}
 .qr{align-self:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
 .qr img{display:block;width:220px;height:220px;image-rendering:pixelated}
+.field[hidden]{display:none}
 </style>
 <section id="tab-setup" class="wrap">
   <div class="alert bad" id="libErr" hidden>Chưa tải được thư viện đọc Excel. Hãy kiểm tra mạng rồi mở lại trang.</div>
+  <div class="step" id="stMode">
+    <header><h2>Kiểu chấm</h2></header>
+    <div class="two" role="radiogroup" aria-label="Kiểu chấm">
+      <button class="chip" type="button" role="radio" id="mFree" aria-checked="true"><b>Chấm tự do</b><small>chỉ cần mã đề</small></button>
+      <button class="chip" type="button" role="radio" id="mBook" aria-checked="false"><b>Theo sổ điểm</b><small>cần tên, số báo danh</small></button>
+    </div>
+    <div id="freeBox">
+      <p class="note" style="margin:0 0 10px">Không cần sổ điểm. Học sinh không cần tô số báo danh hay ghi họ tên. Mỗi phiếu được đánh số Bài 1, Bài 2… theo thứ tự chụp.</p>
+      <div class="field"><label for="freeName">Tên đợt</label><input id="freeName" maxlength="60" autocomplete="off" placeholder="Không bắt buộc, ví dụ 9I Unit 5"></div>
+    </div>
+  </div>
   <div class="step" id="st1">
     <header><span class="no">1</span><h2>Sổ điểm của lớp</h2></header>
     <p class="note" id="st1note">Dùng file sổ điểm chi tiết (.xls) tải từ vnEdu, hoặc các file "Sổ điểm chung toàn trường" (.xlsx, chọn nhiều file một lần được). Họ tên học sinh lấy từ file, điểm sẽ được ghi lại vào chính file đó.</p>
@@ -129,7 +141,7 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
       <label for="pt3">Phần III, mỗi câu đúng</label><input id="pt3" inputmode="decimal" class="num" value="0,5">
     </div>
     <p class="state num" id="ptMax">Điểm trắc nghiệm tối đa: chưa có đáp án</p>
-    <p class="note">Điểm tự luận nhập ở thẻ Bảng điểm. Điểm ghi vào sổ = trắc nghiệm + tự luận, giữ nguyên, không làm tròn. Sổ điểm chung có cột TN và TL riêng thì ghi riêng từng cột.</p>
+    <p class="note" id="ptNote">Điểm tự luận nhập ở thẻ Bảng điểm. Điểm ghi vào sổ = trắc nghiệm + tự luận, giữ nguyên, không làm tròn. Sổ điểm chung có cột TN và TL riêng thì ghi riêng từng cột.</p>
   </div>
   <div class="step" id="aiCard" hidden>
     <header><h2>Tự nhận tên học sinh</h2></header>
@@ -167,11 +179,11 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
       <p class="state" id="linkInfo"></p>
       <p><span class="pill idle" id="linkPill"></span></p>
       <p class="alert" id="linkWhy" hidden></p>
-      <p class="note">Sổ điểm và đáp án lấy từ máy tính. Mất mạng vẫn chấm được, bài sẽ tự gửi khi nối lại.</p>
+      <p class="note" id="linkNote">Sổ điểm và đáp án lấy từ máy tính. Mất mạng vẫn chấm được, bài sẽ tự gửi khi nối lại.</p>
       <button class="btn danger" id="btnLinkStop">Ngắt ghép</button>
     </div>
   </div>
-  <p class="note" id="sbdNote">Sổ điểm chung có cột số báo danh: app tìm học sinh theo đúng số báo danh tô trên phiếu. Sổ vnEdu không có số báo danh: học sinh tô số thứ tự của mình (thứ tự 7 thì tô 07), hoặc bật đọc tên. Tô sai hoặc quên tô, thầy cô vẫn chọn được tên khi chấm.</p>
+  <p class="note" id="sbdNote2">Sổ điểm chung có cột số báo danh: app tìm học sinh theo đúng số báo danh tô trên phiếu. Sổ vnEdu không có số báo danh: học sinh tô số thứ tự của mình (thứ tự 7 thì tô 07), hoặc bật đọc tên. Tô sai hoặc quên tô, thầy cô vẫn chọn được tên khi chấm.</p>
   <p class="note" id="verNote" style="text-align:center;opacity:.7"></p>
   <button class="btn primary big" id="btnStart" disabled>Bắt đầu chấm</button>
 </section>
@@ -293,10 +305,10 @@ td.tot{font-weight:700}
   <div class="sum">
     <div><b class="num" id="sDone">0/0</b><span>đã chấm</span></div>
     <div><b class="num" id="sAvg">–</b><span>điểm trung bình</span></div>
-    <div><b class="num" id="sCol">–</b><span>cột điểm</span></div>
+    <div><b class="num" id="sCol">–</b><span id="sColH">cột điểm</span></div>
   </div>
   <div class="tblwrap"><table>
-    <thead><tr><th>TT</th><th class="l">Họ và tên</th><th>Mã</th><th>TN</th><th>TL</th><th>Điểm</th></tr></thead>
+    <thead><tr><th>TT</th><th class="l" id="thName">Họ và tên</th><th>Mã</th><th>TN</th><th>TL</th><th>Điểm</th></tr></thead>
     <tbody id="tbody"><tr><td colspan="6" class="l muted">Chưa nạp sổ điểm.</td></tr></tbody>
   </table></div>
   <div class="tlbox" id="tlBox" hidden>
@@ -405,7 +417,7 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:p
   <div class="head"><h2 id="rvTitle">Kết quả đọc phiếu</h2><button class="btn" id="rvClose">Đóng</button></div>
   <div class="body"><div class="wrap">
     <canvas class="namecrop" id="rvName" width="714" height="498" aria-label="Phần họ tên viết tay trên phiếu"></canvas>
-    <div class="field"><label for="rvStu">Học sinh</label><select id="rvStu"></select></div>
+    <div class="field" id="rvStuBox"><label for="rvStu">Học sinh</label><select id="rvStu"></select></div>
     <p class="note" id="rvPickH" hidden></p>
     <div class="picks" id="rvPick" hidden></div>
     <div class="field"><label for="rvCode">Mã đề</label><select id="rvCode"></select></div>
@@ -451,11 +463,11 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:p
 <div class="dlg" id="dlg" hidden role="alertdialog" aria-modal="true" aria-labelledby="dlgMsg"><div><p id="dlgMsg"></p><div class="two"><button class="btn" id="dlgNo">Thôi</button><button class="btn primary" id="dlgYes">Đồng ý</button></div></div></div>
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="xlsx.full.min.js?v=385f0c1b"></script>
-<script src="peerjs.min.js?v=385f0c1b"></script>
-<script src="qrcode.js?v=385f0c1b"></script>
-<script src="omr.js?v=385f0c1b"></script>
-<script src="xls.js?v=385f0c1b"></script>
-<script src="app.js?v=385f0c1b"></script>
+<script src="xlsx.full.min.js?v=44e8ccd6"></script>
+<script src="peerjs.min.js?v=44e8ccd6"></script>
+<script src="qrcode.js?v=44e8ccd6"></script>
+<script src="omr.js?v=44e8ccd6"></script>
+<script src="xls.js?v=44e8ccd6"></script>
+<script src="app.js?v=44e8ccd6"></script>
 </body>
 </html>
