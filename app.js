@@ -778,7 +778,7 @@
       if (hit) stt = hit.stt;
       else if (sbd && !sbdOtherClass(sbd)) { var nr = nearSbd(sbd); if (nr) { stt = nr.stt; near = true; } }
     } else if (sbd && sbd.indexOf('?') < 0) { var n = parseInt(sbd, 10), s = student(n); if (s) stt = s.stt; }
-    return { stt: stt, sbd: sbd, sbdNear: near, made: read.made.text, p1: read.p1.map(function (a) { return a.ans; }),
+    return { tpl: read.tpl, stt: stt, sbd: sbd, sbdNear: near, made: read.made.text, p1: read.p1.map(function (a) { return a.ans; }),
       p2: read.p2.map(function (rows) { return rows.map(function (a) { return a.ans; }); }), p3: read.p3.map(function (a) { return a.text; }),
       flags: read.flags, tl: null, t: Date.now() };
   }
@@ -967,7 +967,7 @@
     });
     state.pend.forEach(function (p) {
       var s = student(p.res.stt), cv = el('canvas', { width: 330, height: 50, className: 'strip' }), g = grade(p.res);
-      pendUrl(p.id).then(function (u) { if (u) return loadImg(u).then(function (im) { var k = im.naturalWidth / T.W, b = T.nameLine; cv.getContext('2d').drawImage(im, b[0] * k, b[1] * k, (b[2] - b[0]) * k, (b[3] - b[1]) * k, 0, 0, cv.width, cv.height); }); }).catch(function () {});
+      pendUrl(p.id).then(function (u) { if (u) return loadImg(u).then(function (im) { var k = im.naturalWidth / T.W, b = isTltn(p.res) ? TLTN.cell : T.nameLine; if (isTltn(p.res)) cv.height = 160; cv.getContext('2d').drawImage(im, b[0] * k, b[1] * k, (b[2] - b[0]) * k, (b[3] - b[1]) * k, 0, 0, cv.width, cv.height); }); }).catch(function () {});
       box.appendChild(el('button', { type: 'button', on: { click: function () { openPend(p.id, true); } } },
         [cv, el('span', { className: 'nm' }, [el('b', { text: s ? who(s) + (isFree() ? ' · mã đề ' + (madeOf(p.res) || '?') : '') : 'Chưa rõ học sinh' }), el('small', { text: pendWhy(p.res) })]), el('span', { className: 'sc num', text: g ? fmt(g.tn) : '–' })]));
     });
@@ -1198,6 +1198,10 @@
     }
   }
   // Dòng ghi kết quả đóng ở lề trên của ảnh phiếu: học sinh, số báo danh, mã đề, điểm trắc nghiệm, số câu đúng từng phần.
+  /* Mẫu "Phiếu TLTN" (res.tpl = 'tltn'): ô điểm là ô nhỏ "Viết bằng số"; tên học sinh nằm trên đường cắt phách nên thay bằng ô "Số phách".
+     Toạ độ tính theo lưới chung của hai mẫu (xem omr.js); nameInk là dòng họ tên ở phần phách, nằm ngoài mép trên nên có số âm. */
+  var TLTN = { score: { x0: 111, x1: 214, y0: 105, y1: 133 }, side: { x0: 218, x1: 321 }, cell: [325, 84, 451, 145], box: [322, 76, 454, 168], nameInk: [87, -81, 403, -65] };
+  function isTltn(res) { return !!res && res.tpl === 'tltn'; }
   function drawStamp(cx, k, res, no) {
     var g = grade(res), st = student(res.stt), key = state.key, m = maxTN();
     var l1 = isFree() ? (st ? st.name : 'Bài chưa lưu') : (no ? 'Bài số ' + no + ' · ' : '') + (st ? st.stt + '. ' + st.name : 'Chưa rõ học sinh') + (res.sbd ? ' · SBD ' + res.sbd : '');
@@ -1210,8 +1214,23 @@
   }
   // Ghi điểm đã chấm vào ô ĐIỂM in sẵn trên phiếu (góc trên bên trái): số đỏ, to. Chữ có viền trắng, không tô nền, để vẫn thấy những gì đã viết trong ô.
   var SCORE_BOX = { x0: 34, x1: 145, y0: 138, y1: 254 };      // phần trống của ô ĐIỂM, tính theo điểm in (pt) của mẫu phiếu
+  // Mẫu TLTN: điểm bài (có tự luận thì là tổng) vào ô "Viết bằng số"; có tự luận thì ghi rõ từng phần ở ô bên cạnh.
+  function drawScoreTltn(cx, k, res, g) {
+    var ti = state.tlImp && state.tlImp.map[res.stt], tl = res.tl !== null && res.tl !== undefined ? Number(res.tl) : (ti ? Number(ti.v) : null), B = TLTN.score, y = (B.y0 + B.y1) / 2;
+    var put = function (txt, x0, x1, size) {
+      var f = function (z) { cx.font = '800 ' + Math.round(z * k) + 'px Arial, Helvetica, sans-serif'; }; f(size);
+      var w = cx.measureText(txt).width, max = (x1 - x0 - 6) * k; if (w > max) { size = size * max / w; f(size); }
+      cx.lineJoin = 'round'; cx.lineWidth = Math.max(2, size * k * 0.12); cx.strokeStyle = '#ffffff'; cx.strokeText(txt, (x0 + x1) / 2 * k, y * k);
+      cx.fillStyle = '#d90429'; cx.fillText(txt, (x0 + x1) / 2 * k, y * k);
+    };
+    cx.save(); cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    put(fmt(tl === null ? g.tn : round2(g.tn + tl)), B.x0, B.x1, 31);
+    if (tl !== null) put('TN ' + fmt(g.tn) + ' + TL ' + fmt(tl), TLTN.side.x0, TLTN.side.x1, 13);
+    cx.restore();
+  }
   function drawScore(cx, k, res) {
     var g = grade(res); if (!g) return;
+    if (isTltn(res)) return drawScoreTltn(cx, k, res, g);
     var RED = '#d90429', cxm = (SCORE_BOX.x0 + SCORE_BOX.x1) / 2 * k, wmax = (SCORE_BOX.x1 - SCORE_BOX.x0 - 8) * k, m = maxTN();
     var ti = state.tlImp && state.tlImp.map[res.stt], tl = res.tl !== null && res.tl !== undefined ? res.tl : (ti ? ti.v : null);
     var put = function (txt, y, size, weight) {
@@ -1229,7 +1248,12 @@
   // Vẽ ảnh phiếu đã đánh dấu: vòng xanh = tô đúng, vòng đỏ = tô sai, chấm xanh = đáp án đúng, ô cam = bỏ trống; kèm dòng ghi điểm.
   // width: bề ngang ảnh muốn vẽ (bỏ trống = cỡ gốc); no: số bài trong lượt quét (nếu có).
   // doubt = lần đọc còn chỗ chưa chắc (dùng ở màn hình quét liên tục): không ghi điểm vào ô ĐIỂM, kẻo thầy cô chép một điểm chưa chắc vào phiếu.
-  function drawDoubt(cx, k) {
+  function drawDoubt(cx, k, res) {
+    if (isTltn(res)) {
+      var B = TLTN.score; cx.save(); cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.font = '800 ' + Math.round(14 * k) + 'px Arial, Helvetica, sans-serif';
+      cx.lineJoin = 'round'; cx.lineWidth = Math.max(2, 2.5 * k); cx.strokeStyle = '#ffffff'; cx.fillStyle = '#b45309';
+      cx.strokeText('CẦN XEM LẠI', (B.x0 + B.x1) / 2 * k, (B.y0 + B.y1) / 2 * k); cx.fillText('CẦN XEM LẠI', (B.x0 + B.x1) / 2 * k, (B.y0 + B.y1) / 2 * k); cx.restore(); return;
+    }
     var cxm = (SCORE_BOX.x0 + SCORE_BOX.x1) / 2 * k;
     cx.save(); cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.font = '800 ' + Math.round(17 * k) + 'px Arial, Helvetica, sans-serif';
     cx.lineJoin = 'round'; cx.lineWidth = Math.max(2, 3 * k); cx.strokeStyle = '#ffffff'; cx.fillStyle = '#b45309';
@@ -1240,7 +1264,7 @@
     return loadImg(url).then(function (im) {
       var w = width || im.naturalWidth, h = Math.round(w * im.naturalHeight / im.naturalWidth), k = w / T.W;
       cv.width = w; cv.height = h; var cx = cv.getContext('2d');
-      cx.drawImage(im, 0, 0, w, h); drawOverlay(cx, k, res); if (doubt) drawDoubt(cx, k); else drawScore(cx, k, res);
+      cx.drawImage(im, 0, 0, w, h); drawOverlay(cx, k, res); if (doubt) drawDoubt(cx, k, res); else drawScore(cx, k, res);
       if (k >= 0.6) drawStamp(cx, k, res, no);      // ảnh thu nhỏ thì không ghi chữ
     });
   }
@@ -1408,7 +1432,7 @@
     state.key.codes.forEach(function (c) { cs.appendChild(el('option', { value: c, text: c })); });
     cs.value = keyOf(cur.res) ? madeOf(cur.res) : '';
     var fr = isFree(); $('rvStuBox').hidden = fr;
-    $('rvRead').textContent = (fr ? 'Đọc trên phiếu: mã đề ' : 'Đọc trên phiếu: số báo danh ' + (res.sbd || 'không tô') + ', mã đề ') + (res.made || 'không tô') + '.' + (oneCode() ? ' Đề chỉ có một mã (' + oneCode() + ') nên app chấm theo mã đó, không cần mã đề trên phiếu.' : '');
+    $('rvRead').textContent = (fr ? 'Đọc trên phiếu: mã đề ' : 'Đọc trên phiếu: ' + (isTltn(res) ? 'mẫu này không có ô số báo danh' : 'số báo danh ' + (res.sbd || 'không tô')) + ', mã đề ') + (res.made || 'không tô') + '.' + (oneCode() ? ' Đề chỉ có một mã (' + oneCode() + ') nên app chấm theo mã đó, không cần mã đề trên phiếu.' : '');
     $('rvSave').textContent = 'Lưu';
     var wh = res.who; $('rvWho').hidden = !(wh && (wh.text || wh.err));
     if (wh && wh.text) $('rvWho').textContent = 'Tên AI đọc được: ' + wh.text + '.';
@@ -1420,7 +1444,7 @@
     $('rvEdit').open = false;
     var hasImg = !!cur.url; $('rvShot').hidden = !hasImg; $('rvName').hidden = !hasImg || fr;
     if (hasImg) loadImg(cur.url).then(function (im) {
-      var k = im.naturalWidth / T.W, nb = T.nameBox, cv = $('rvName');
+      var k = im.naturalWidth / T.W, nb = isTltn(res) ? TLTN.box : T.nameBox, cv = $('rvName');
       cv.getContext('2d').drawImage(im, nb[0] * k, nb[1] * k, (nb[2] - nb[0]) * k, (nb[3] - nb[1]) * k, 0, 0, cv.width, cv.height);
     });
     buildAnswers(); updateReview();
@@ -1445,7 +1469,7 @@
     var oth = res.stt === null ? sbdOtherClass(res.sbd) : '';
     if (res.sbdNear && res.stt !== null) box.appendChild(el('div', { className: 'alert', text: 'Số báo danh đọc được (' + res.sbd + ') không có trong lớp, gần giống nhất là của em ' + (student(res.stt) || {}).name + '. Thầy cô nhìn họ tên ở trên để kiểm tra.' }));
     if (res.stt === null && oth) box.appendChild(el('div', { className: 'alert', text: 'Số báo danh ' + res.sbd + ' là của lớp ' + oth + ', không phải lớp đang chấm. Phiếu này có thể để nhầm lớp.' }));
-    else if (res.stt === null) box.appendChild(el('div', { className: 'alert', text: (res.who && res.who.text ? 'Tên đọc được và số báo danh đều không khớp' : 'Số báo danh không khớp') + ' học sinh nào trong lớp. Nhìn phần họ tên ở trên rồi chọn học sinh.' }));
+    else if (res.stt === null) box.appendChild(el('div', { className: 'alert', text: isTltn(res) ? 'Mẫu phiếu này không có ô số báo danh. Hãy chọn học sinh.' : (res.who && res.who.text ? 'Tên đọc được và số báo danh đều không khớp' : 'Số báo danh không khớp') + ' học sinh nào trong lớp. Nhìn phần họ tên ở trên rồi chọn học sinh.' }));
     else if ((state.results[res.stt] && res.stt !== cur.orig) || elsewhere(res.stt)) box.appendChild(el('div', { className: 'alert', text: 'Học sinh này đã có bài chấm. Lưu sẽ thay bài cũ.' }));
     if (!keyOf(res)) box.appendChild(el('div', { className: 'alert', text: 'Mã đề tô trên phiếu không có trong file đáp án. Hãy chọn mã đề.' }));
     relevantFlags(res).forEach(function (f) { box.appendChild(el('div', { className: 'alert', text: flagText(f) })); });
@@ -1763,7 +1787,7 @@
      Việc dò tên trong danh sách lớp làm ngay trên máy: danh sách lớp không gửi đi. */
   function aiConf() { if (isFree()) return null; if (claudeAsk && claudeImg && state.ai && state.ai.claude && !state.remote) return CLAUDE_CONF; if (!AI_OK) return null; if (state.ai && state.ai.key) return state.ai; return (state.remote && state.remote.ai) || null; }
   function nameCrop(im, k, W0, H0, r) {      // k: tỉ lệ ảnh gốc so với ảnh đã thu nhỏ để đọc phiếu
-    var b = T.nameLine, q = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(function (p) { var s = r.toPhoto(p[0], p[1]); return [s[0] * k, s[1] * k]; });
+    var b = isTltn(r) ? TLTN.nameInk : T.nameLine, q = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(function (p) { var s = r.toPhoto(p[0], p[1]); return [s[0] * k, s[1] * k]; });
     var xs = q.map(function (p) { return p[0]; }), ys = q.map(function (p) { return p[1]; });
     var bx = Math.max(0, Math.floor(Math.min.apply(null, xs)) - 2), by = Math.max(0, Math.floor(Math.min.apply(null, ys)) - 2);
     var bw = Math.min(W0, Math.ceil(Math.max.apply(null, xs)) + 2) - bx, bh = Math.min(H0, Math.ceil(Math.max.apply(null, ys)) + 2) - by;
@@ -2091,7 +2115,7 @@
   function cleanRes(x) {                 // chỉ nhận đúng các trường của một bài chấm
     var st = student(Number(x && x.stt)); if (!st) return null;
     function s(v, n) { return String(v == null ? '' : v).slice(0, n); }
-    var r = { stt: st.stt, sbd: s(x.sbd, 12), made: s(x.made, 8), p1: [], p2: [], p3: [], flags: [], tl: (typeof x.tl === 'number' && x.tl >= 0 && x.tl <= 100) ? x.tl : null, t: Date.now(), from: 'phone' }, i, j;
+    var r = { tpl: x.tpl === 'tltn' ? 'tltn' : 'chuan', stt: st.stt, sbd: s(x.sbd, 12), made: s(x.made, 8), p1: [], p2: [], p3: [], flags: [], tl: (typeof x.tl === 'number' && x.tl >= 0 && x.tl <= 100) ? x.tl : null, t: Date.now(), from: 'phone' }, i, j;
     for (i = 0; i < 40; i++) r.p1.push(s(x.p1 && x.p1[i], 1));
     for (i = 0; i < 8; i++) { r.p2.push([]); for (j = 0; j < 4; j++) r.p2[i].push(s(x.p2 && x.p2[i] && x.p2[i][j], 1)); }
     for (i = 0; i < 6; i++) r.p3.push(s(x.p3 && x.p3[i], 6));

@@ -1,4 +1,7 @@
-/* omr.js: đọc phiếu trả lời trắc nghiệm (mẫu THCS Yên Ninh, kiểu phiếu 2025) từ ảnh chụp.
+/* omr.js: đọc phiếu trả lời trắc nghiệm từ ảnh chụp. Nhận hai mẫu, tự phân biệt:
+   - 'chuan': mẫu THCS Yên Ninh, kiểu phiếu 2025, có 8 cột số báo danh;
+   - 'tltn':  "Phiếu TLTN - 20 dòng" (có phần cắt phách ở trên, tự luận ở mặt sau), KHÔNG có ô số báo danh, chỉ có mã đề.
+   Phần từ hàng ô đen trên cùng trở xuống của hai mẫu cùng một lưới (chỉ khác cỡ in), nên dùng chung toạ độ TPL.
    Không dùng thư viện ngoài, chạy được trong trình duyệt và Node.
    Toạ độ mẫu lấy trực tiếp từ file PDF gốc của phiếu, đơn vị point (1/72 inch), gốc ở góc trên trái. */
 (function (root, factory) {
@@ -438,7 +441,12 @@
     var c, r, q, blocks = [], sbdPts = [], madePts = [];
     for (c = 0; c < 8; c++) { sbdPts.push([]); for (r = 0; r < 10; r++) sbdPts[c].push(P(TPL.sbdX[c], TPL.rowsTop[r])); }
     for (c = 0; c < 4; c++) { madePts.push([]); for (r = 0; r < 10; r++) madePts[c].push(P(TPL.madeX[c], TPL.rowsTop[r])); }
-    blocks.push([].concat.apply([], sbdPts)); blocks.push([].concat.apply([], madePts));
+    // Mẫu 'tltn' không có ô số báo danh: chỗ đó là giấy trắng và khung bảng. Nhận ra bằng cách đếm số vòng tròn in sẵn thấy được.
+    var allSbd = [].concat.apply([], sbdPts), rings = 0;
+    allSbd.forEach(function (p) { if (sm.ringScore([p], 0, 0) > 0.05 || sm.ringScore([sm.center(p[0], p[1])], 0, 0) > 0.05) rings++; });
+    var tpl = rings < allSbd.length * 0.4 ? 'tltn' : 'chuan';
+    if (tpl === 'tltn') sbdPts = []; else blocks.push(allSbd);
+    blocks.push([].concat.apply([], madePts));
     var p1Pts = [], p2Pts = [], p3Pts = [];
     for (q = 0; q < 40; q++) { var bk = (q / 10) | 0, row = q % 10; p1Pts.push([0, 1, 2, 3].map(function (a) { return P(TPL.p1X[bk * 4 + a], TPL.p1Y[row]); })); }
     for (c = 0; c < 4; c++) blocks.push([].concat.apply([], p1Pts.slice(c * 10, c * 10 + 10)));
@@ -492,7 +500,7 @@
       }
       return r;
     }
-    var out = { ok: true, S: S, rect: rect, marks: res.length, worst: worst, T: T, Tlow: Tlow, lo: lo, hi: hi, flags: flags };
+    var out = { ok: true, tpl: tpl, sbdRings: rings, S: S, rect: rect, marks: res.length, worst: worst, T: T, Tlow: Tlow, lo: lo, hi: hi, flags: flags };
     // đổi một điểm trên phiếu (pt) sang toạ độ trong ảnh chụp đã đưa vào, có bù sai lệch đo ở các ô định vị
     out.toPhoto = function (X, Y) {
       var p = mapH(H, X, Y), sw = 0, sx = 0, sy = 0;
